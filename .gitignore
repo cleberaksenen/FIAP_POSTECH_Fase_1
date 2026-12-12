@@ -1,0 +1,59 @@
+# ==========================================
+# Python
+# ==========================================
+__pycache__/
+*.py[cod]
+*.egg-info/
+.pytest_cache/
+
+# ==========================================
+# Ambientes virtuais
+# ==========================================
+.venv/
+venv/
+env/
+
+# ==========================================
+# Jupyter Notebook
+# ==========================================
+.ipynb_checkpoints/
+
+# ==========================================
+# Bases de dados
+# ==========================================
+data/raw/*
+data/interim/*
+data/processed/*
+
+# Preservar a estrutura de diretórios
+!data/raw/.gitkeep
+!data/interim/.gitkeep
+!data/processed/.gitkeep
+
+# ==========================================
+# Variáveis de ambiente e credenciais
+# ==========================================
+.env
+.env.*
+!.env.example
+kaggle.json
+
+# ==========================================
+# Editores e IDEs
+# ==========================================
+.vscode/
+.idea/
+
+# ==========================================
+# Arquivos do sistema operacional
+# ==========================================
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# ==========================================
+# Arquivos temporários e logs
+# ==========================================
+*.log
+*.tmp
+~$*
