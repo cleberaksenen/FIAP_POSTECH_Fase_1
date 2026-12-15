@@ -19,16 +19,22 @@ env/
 .ipynb_checkpoints/
 
 # ==========================================
-# Bases de dados
+# Medallion Architecture - Data Layers
 # ==========================================
-data/raw/*
-data/interim/*
-data/processed/*
 
-# Preservar a estrutura de diretórios
-!data/raw/.gitkeep
-!data/interim/.gitkeep
-!data/processed/.gitkeep
+# Bronze - Raw data
+data/bronze/*
+
+# Silver - Cleaned and standardized data
+data/silver/*
+
+# Gold - Business and analytical data
+data/gold/*
+
+# Preserve directory structure
+!data/bronze/.gitkeep
+!data/silver/.gitkeep
+!data/gold/.gitkeep
 
 # ==========================================
 # Variáveis de ambiente e credenciais

@@ -4,6 +4,8 @@ Case E-commerce Olist
 
 Módulo responsável pela aquisição automatizada dos dados
 originais disponibilizados pela Olist no Kaggle.
+
+Camada de destino: Bronze.
 """
 
 # ============================================================
@@ -15,59 +17,97 @@ import shutil
 
 import kagglehub
 
-
-# ============================================================
-# 2. Configurações do projeto
-# ============================================================
-
-# Identificação da raiz do projeto
-PROJECT_ROOT = Path(__file__).resolve().parents[1]
-
-# Diretório de armazenamento dos dados originais
-RAW_DATA_DIR = PROJECT_ROOT / "data" / "raw"
-
-# Identificador e versão do dataset no Kaggle
-DATASET_ID = "olistbr/brazilian-ecommerce"
-DATASET_VERSION = 2
-
-# Referência completa para garantir a reprodutibilidade
-DATASET_HANDLE = f"{DATASET_ID}/versions/{DATASET_VERSION}"
+from src.config import (
+    BRONZE_DIR,
+    DATASET_ID,
+    DATASET_VERSION,
+    DATASET_HANDLE,
+    EXPECTED_FILES,
+)
 
 
 # ============================================================
-# 3. Aquisição dos dados
+# 2. Validação dos arquivos de origem
+# ============================================================
+
+def validate_source_files(dataset_path: Path) -> None:
+    """
+    Verifica a presença dos arquivos CSV esperados
+    no diretório de origem do KaggleHub.
+    """
+
+    expected_files = set(EXPECTED_FILES)
+
+    available_files = {
+        file.name
+        for file in dataset_path.glob("*.csv")
+        if file.is_file()
+    }
+
+    # Identificação de divergências
+    missing_files = expected_files - available_files
+    unexpected_files = available_files - expected_files
+
+    if missing_files:
+        raise FileNotFoundError(
+            f"Arquivos ausentes na origem: {sorted(missing_files)}"
+        )
+
+    if unexpected_files:
+        raise ValueError(
+            f"Arquivos inesperados na origem: {sorted(unexpected_files)}"
+        )
+
+    # Identificação de arquivos vazios
+    empty_files = [
+        filename
+        for filename in EXPECTED_FILES
+        if (dataset_path / filename).stat().st_size == 0
+    ]
+
+    if empty_files:
+        raise ValueError(
+            f"Arquivos vazios na origem: {empty_files}"
+        )
+
+    print("[OK] Arquivos de origem validados.")
+
+
+# ============================================================
+# 3. Aquisição dos dados — Camada Bronze
 # ============================================================
 
 def download_data() -> None:
     """
-    Realiza o download do dataset da Olist e copia os arquivos
-    CSV originais para o diretório data/raw.
+    Realiza a aquisição automatizada do dataset da Olist
+    e armazena os arquivos originais na camada Bronze.
+
+    Arquivos existentes são preservados para evitar
+    sobrescritas desnecessárias.
     """
 
     # Garantir a existência do diretório de destino
-    RAW_DATA_DIR.mkdir(parents=True, exist_ok=True)
+    BRONZE_DIR.mkdir(parents=True, exist_ok=True)
 
+    # Identificação do processo
     print("=" * 70)
     print("AQUISIÇÃO DOS DADOS — OLIST")
     print("=" * 70)
 
     print(f"\nDataset: {DATASET_ID}")
-    print(f"Destino: {RAW_DATA_DIR}")
+    print(f"Versão: {DATASET_VERSION}")
+    print("Camada: BRONZE")
+    print(f"Destino: {BRONZE_DIR}")
 
-    # Download do dataset pelo KaggleHub
+    # Obtenção dos dados
     print("\nObtendo dados do Kaggle...")
 
     dataset_path = Path(
         kagglehub.dataset_download(DATASET_HANDLE)
     )
 
-    # Identificação dos arquivos CSV
-    csv_files = sorted(dataset_path.glob("*.csv"))
-
-    if not csv_files:
-        raise FileNotFoundError(
-            "Nenhum arquivo CSV encontrado no dataset."
-        )
+    # Validação dos arquivos de referência
+    validate_source_files(dataset_path)
 
     # Contadores de controle
     copied_files = 0
@@ -75,45 +115,66 @@ def download_data() -> None:
 
     print("\nProcessando arquivos:\n")
 
-    # Cópia dos arquivos originais
-    for file in csv_files:
+    # Processamento dos arquivos esperados
+    for filename in EXPECTED_FILES:
 
-        destination = RAW_DATA_DIR / file.name
+        source = dataset_path / filename
+        destination = BRONZE_DIR / filename
 
+        # Preservação dos arquivos existentes
         if destination.exists():
-            print(f"[EXISTENTE] {file.name}")
+
+            if not destination.is_file():
+                raise ValueError(
+                    f"Destino inválido: {filename}"
+                )
+
+            if destination.stat().st_size != source.stat().st_size:
+                raise ValueError(
+                    f"Tamanho divergente na camada Bronze: {filename}"
+                )
+
+            print(f"[EXISTENTE] {filename}")
+
             existing_files += 1
             continue
 
-        shutil.copy2(file, destination)
+        # Cópia do arquivo original
+        shutil.copy2(source, destination)
 
-        file_size = destination.stat().st_size / (1024 ** 2)
+        # Identificação do tamanho em MB
+        file_size = destination.stat().st_size / 1_000_000
 
         print(
-            f"[COPIADO] {file.name} "
-            f"({file_size:.2f} MB)"
+            f"[COPIADO] {filename} "
+            f"({file_size:.4f} MB)"
         )
 
         copied_files += 1
 
+    # ========================================================
     # Resumo da aquisição
+    # ========================================================
+
+    total_size = sum(
+        (BRONZE_DIR / filename).stat().st_size
+        for filename in EXPECTED_FILES
+    )
+
     print("\n" + "=" * 70)
     print("RESUMO DA AQUISIÇÃO")
     print("=" * 70)
 
-    print(f"Arquivos encontrados: {len(csv_files)}")
+    print(f"Arquivos esperados: {len(EXPECTED_FILES)}")
     print(f"Arquivos copiados: {copied_files}")
     print(f"Arquivos já existentes: {existing_files}")
+    print(f"Volume total: {total_size / 1_000_000:.2f} MB")
 
-    print(f"\nDataset: {DATASET_ID}")
-    print(f"Versão: {DATASET_VERSION}")
-    print(f"Destino: {RAW_DATA_DIR}")
-
-    print("\nAquisição finalizada com sucesso.")
+    print("\n[OK] Aquisição finalizada com sucesso.")
 
 
 # ============================================================
-# 4. Execução do script
+# 4. Execução do módulo
 # ============================================================
 
 if __name__ == "__main__":
